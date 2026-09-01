@@ -35,7 +35,6 @@ function Sucesso() {
   const ultimo = agendamentos[0];
 
   useEffect(() => {
-    console.log("DBG sucesso mount", !!ultimo);
     if (!ultimo) navigate({ to: "/painel" });
   }, [ultimo, navigate]);
 

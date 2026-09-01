@@ -45,7 +45,7 @@ function Revisao() {
     !!rascunho.nivel && !!rascunho.data && !!rascunho.instrutorId && !!rascunho.horario;
 
   useEffect(() => {
-    if (!completo) { console.log("DBG revisao redirect"); navigate({ to: "/agendar" }); }
+    if (!completo) navigate({ to: "/agendar" });
   }, [completo, navigate]);
 
   if (!completo) return null;

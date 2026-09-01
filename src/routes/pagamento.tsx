@@ -62,7 +62,7 @@ function Pagamento() {
     !!rascunho.nivel && !!rascunho.data && !!rascunho.instrutorId && !!rascunho.horario;
 
   useEffect(() => {
-    if (!completo && !finalizado) { console.log("DBG pagamento redirect"); navigate({ to: "/agendar" }); }
+    if (!completo && !finalizado) navigate({ to: "/agendar" });
   }, [completo, finalizado, navigate]);
 
   useEffect(() => {
