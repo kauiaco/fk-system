@@ -10,33 +10,128 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgendarRouteImport } from './routes/agendar'
+import { Route as PagamentoRouteImport } from './routes/pagamento'
+import { Route as PainelRouteImport } from './routes/painel'
+import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as RevisaoRouteImport } from './routes/revisao'
+import { Route as SucessoRouteImport } from './routes/sucesso'
+import { Route as AgendamentoIdRouteImport } from './routes/agendamento.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgendarRoute = AgendarRouteImport.update({
+  id: '/agendar',
+  path: '/agendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PagamentoRoute = PagamentoRouteImport.update({
+  id: '/pagamento',
+  path: '/pagamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerfilRoute = PerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevisaoRoute = RevisaoRouteImport.update({
+  id: '/revisao',
+  path: '/revisao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SucessoRoute = SucessoRouteImport.update({
+  id: '/sucesso',
+  path: '/sucesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgendamentoIdRoute = AgendamentoIdRouteImport.update({
+  id: '/agendamento/$id',
+  path: '/agendamento/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agendar': typeof AgendarRoute
+  '/pagamento': typeof PagamentoRoute
+  '/painel': typeof PainelRoute
+  '/perfil': typeof PerfilRoute
+  '/revisao': typeof RevisaoRoute
+  '/sucesso': typeof SucessoRoute
+  '/agendamento/$id': typeof AgendamentoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agendar': typeof AgendarRoute
+  '/pagamento': typeof PagamentoRoute
+  '/painel': typeof PainelRoute
+  '/perfil': typeof PerfilRoute
+  '/revisao': typeof RevisaoRoute
+  '/sucesso': typeof SucessoRoute
+  '/agendamento/$id': typeof AgendamentoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agendar': typeof AgendarRoute
+  '/pagamento': typeof PagamentoRoute
+  '/painel': typeof PainelRoute
+  '/perfil': typeof PerfilRoute
+  '/revisao': typeof RevisaoRoute
+  '/sucesso': typeof SucessoRoute
+  '/agendamento/$id': typeof AgendamentoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/agendar'
+    | '/pagamento'
+    | '/painel'
+    | '/perfil'
+    | '/revisao'
+    | '/sucesso'
+    | '/agendamento/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/agendar'
+    | '/pagamento'
+    | '/painel'
+    | '/perfil'
+    | '/revisao'
+    | '/sucesso'
+    | '/agendamento/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/agendar'
+    | '/pagamento'
+    | '/painel'
+    | '/perfil'
+    | '/revisao'
+    | '/sucesso'
+    | '/agendamento/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgendarRoute: typeof AgendarRoute
+  PagamentoRoute: typeof PagamentoRoute
+  PainelRoute: typeof PainelRoute
+  PerfilRoute: typeof PerfilRoute
+  RevisaoRoute: typeof RevisaoRoute
+  SucessoRoute: typeof SucessoRoute
+  AgendamentoIdRoute: typeof AgendamentoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +143,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agendar': {
+      id: '/agendar'
+      path: '/agendar'
+      fullPath: '/agendar'
+      preLoaderRoute: typeof AgendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pagamento': {
+      id: '/pagamento'
+      path: '/pagamento'
+      fullPath: '/pagamento'
+      preLoaderRoute: typeof PagamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perfil': {
+      id: '/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revisao': {
+      id: '/revisao'
+      path: '/revisao'
+      fullPath: '/revisao'
+      preLoaderRoute: typeof RevisaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sucesso': {
+      id: '/sucesso'
+      path: '/sucesso'
+      fullPath: '/sucesso'
+      preLoaderRoute: typeof SucessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agendamento/$id': {
+      id: '/agendamento/$id'
+      path: '/agendamento/$id'
+      fullPath: '/agendamento/$id'
+      preLoaderRoute: typeof AgendamentoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgendarRoute: AgendarRoute,
+  PagamentoRoute: PagamentoRoute,
+  PainelRoute: PainelRoute,
+  PerfilRoute: PerfilRoute,
+  RevisaoRoute: RevisaoRoute,
+  SucessoRoute: SucessoRoute,
+  AgendamentoIdRoute: AgendamentoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
