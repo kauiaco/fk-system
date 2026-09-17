@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="escudo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e4a7a"/>
+      <stop offset="1" stop-color="#13335c"/>
+    </linearGradient>
+  </defs>
+  <!-- Escudo -->
+  <path d="M180 22 L318 66 V180 C318 262 258 314 180 340 C102 314 42 262 42 180 V66 Z"
+        fill="url(#escudo)" stroke="#f2c14e" stroke-width="10"/>
+  <!-- Prédio / condomínio -->
+  <g fill="#ffffff">
+    <rect x="116" y="120" width="56" height="130" rx="4"/>
+    <rect x="188" y="92" width="56" height="158" rx="4"/>
+  </g>
+  <g fill="#13335c">
+    <rect x="126" y="132" width="12" height="14"/><rect x="148" y="132" width="12" height="14"/>
+    <rect x="126" y="158" width="12" height="14"/><rect x="148" y="158" width="12" height="14"/>
+    <rect x="126" y="184" width="12" height="14"/><rect x="148" y="184" width="12" height="14"/>
+    <rect x="126" y="210" width="12" height="14"/><rect x="148" y="210" width="12" height="14"/>
+    <rect x="198" y="106" width="12" height="14"/><rect x="222" y="106" width="12" height="14"/>
+    <rect x="198" y="132" width="12" height="14"/><rect x="222" y="132" width="12" height="14"/>
+    <rect x="198" y="158" width="12" height="14"/><rect x="222" y="158" width="12" height="14"/>
+    <rect x="198" y="184" width="12" height="14"/><rect x="222" y="184" width="12" height="14"/>
+    <rect x="198" y="210" width="12" height="14"/><rect x="222" y="210" width="12" height="14"/>
+  </g>
+  <!-- Porta -->
+  <rect x="166" y="218" width="28" height="32" rx="3" fill="#f2c14e"/>
+  <circle cx="180" cy="232" r="4" fill="#13335c"/>
+  <rect x="179" y="232" width="2.5" height="10" fill="#13335c"/>
+</svg>
