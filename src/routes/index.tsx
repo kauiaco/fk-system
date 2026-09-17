@@ -1,6 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { CONDOMINIOS } from "@/lib/fk-data";
 import { useFk } from "@/lib/fk-store";
+import { buscarCredencial, salvarCredencial, sha256 } from "@/lib/fk-auth";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -45,11 +53,14 @@ function LoginPage() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erroGeral, setErroGeral] = useState("");
+  const [sucessoGeral, setSucessoGeral] = useState("");
+  const [senhaConfere, setSenhaConfere] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [form, setForm] = useState({
     nome: "",
     email: "",
     senha: "",
+    confirmar: "",
     telefone: "",
     condominio: "",
     funcao: "porteiro",
@@ -59,17 +70,42 @@ function LoginPage() {
     if (hidratado && usuario) navigate({ to: "/painel" });
   }, [hidratado, usuario, navigate]);
 
+  // Libera o botão ENTRAR somente quando o hash SHA-256 da senha digitada
+  // for igual ao hash guardado no cadastro.
+  useEffect(() => {
+    let ativo = true;
+    if (modo !== "entrar" || !form.email || !form.senha) {
+      setSenhaConfere(false);
+      return;
+    }
+    const cred = buscarCredencial(form.email);
+    if (!cred) {
+      setSenhaConfere(false);
+      return;
+    }
+    void sha256(form.senha).then((hash) => {
+      if (ativo) setSenhaConfere(hash === cred.hash);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [modo, form.email, form.senha]);
+
   const set = (campo: string, valor: string) => {
     setForm((f) => ({ ...f, [campo]: valor }));
     setErros((e) => ({ ...e, [campo]: "" }));
+    setErroGeral("");
   };
 
   function validar() {
     const e: Erros = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
       e["email"] = "Digite um e-mail válido, como nome@email.com";
-    if (form.senha.length < 6) e["senha"] = "A senha precisa ter ao menos 6 letras ou números";
+    if (form.senha.length < 6)
+      e["senha"] = "A senha precisa ter ao menos 6 letras ou números";
     if (modo === "criar") {
+      if (form.confirmar !== form.senha)
+        e["confirmar"] = "As senhas não conferem. Digite a mesma senha nos dois campos.";
       if (form.nome.trim().split(" ").length < 2)
         e["nome"] = "Escreva seu nome e sobrenome";
       if (form.telefone.replace(/\D/g, "").length < 10)
@@ -80,26 +116,48 @@ function LoginPage() {
     return Object.keys(e).length === 0;
   }
 
-  function enviar(ev: React.FormEvent) {
+  async function enviar(ev: React.FormEvent) {
     ev.preventDefault();
     setErroGeral("");
+    setSucessoGeral("");
     if (!validar()) return;
     setCarregando(true);
-    setTimeout(() => {
-      setCarregando(false);
-      if (modo === "entrar" && form.senha === "errada") {
-        setErroGeral("E-mail ou senha não conferem. Tente novamente.");
-        return;
-      }
-      entrar({
-        nome: modo === "criar" ? form.nome : (form.email.split("@")[0] ?? "Usuário"),
+    const hash = await sha256(form.senha);
+
+    if (modo === "criar") {
+      salvarCredencial({
         email: form.email,
-        telefone: form.telefone || "(11) 90000-0000",
-        condominio: form.condominio || CONDOMINIOS[0]!,
+        hash,
+        nome: form.nome,
+        telefone: form.telefone,
+        condominio: form.condominio,
         funcao: form.funcao as "porteiro" | "sindico",
       });
-      navigate({ to: "/painel" });
-    }, 900);
+      setCarregando(false);
+      setModo("entrar");
+      setForm((f) => ({ ...f, senha: "", confirmar: "" }));
+      setSucessoGeral("Cadastro realizado com sucesso! Agora entre com sua senha.");
+      return;
+    }
+
+    const cred = buscarCredencial(form.email);
+    setCarregando(false);
+    if (!cred) {
+      setErroGeral("E-mail não cadastrado. Clique em CADASTRO para criar sua conta.");
+      return;
+    }
+    if (cred.hash !== hash) {
+      setErroGeral("Senha incorreta. Tente novamente.");
+      return;
+    }
+    entrar({
+      nome: cred.nome,
+      email: cred.email,
+      telefone: cred.telefone || "(11) 90000-0000",
+      condominio: cred.condominio || CONDOMINIOS[0]!,
+      funcao: cred.funcao,
+    });
+    navigate({ to: "/painel" });
   }
 
   const erroTexto = (campo: string) =>
@@ -109,6 +167,8 @@ function LoginPage() {
 
   const inputCls = (campo: string) =>
     `h-12 text-base ${erros[campo] ? "border-destructive" : ""}`;
+
+  const botaoBloqueado = modo === "entrar" && !senhaConfere;
 
   return (
     <div className="min-h-screen bg-background">
@@ -129,6 +189,12 @@ function LoginPage() {
               {erroGeral}
             </div>
           )}
+          {sucessoGeral && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {sucessoGeral}
+            </div>
+          )}
 
           <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
             {(["entrar", "criar"] as const).map((m) => (
@@ -139,6 +205,7 @@ function LoginPage() {
                   setModo(m);
                   setErros({});
                   setErroGeral("");
+                  setSucessoGeral("");
                 }}
                 className={`rounded-md py-2.5 text-base font-semibold transition-colors ${
                   modo === m
@@ -146,7 +213,7 @@ function LoginPage() {
                     : "text-navy hover:bg-accent"
                 }`}
               >
-                {m === "entrar" ? "Entrar" : "Criar conta"}
+                {m === "entrar" ? "ENTRAR" : "CADASTRO"}
               </button>
             ))}
           </div>
@@ -194,7 +261,11 @@ function LoginPage() {
                   value={form.senha}
                   onChange={(e) => set("senha", e.target.value)}
                   placeholder="Mínimo de 6 caracteres"
-                  className={`${inputCls("senha")} pr-12`}
+                  className={`${inputCls("senha")} pr-12 ${
+                    modo === "entrar" && form.senha && senhaConfere
+                      ? "border-success"
+                      : ""
+                  }`}
                 />
                 <button
                   type="button"
@@ -210,10 +281,30 @@ function LoginPage() {
                 </button>
               </div>
               {erroTexto("senha")}
+              {modo === "entrar" && form.senha && senhaConfere && (
+                <p className="mt-1.5 flex items-center gap-1 text-sm font-medium text-success">
+                  <CheckCircle2 className="size-4" aria-hidden /> Senha confere
+                </p>
+              )}
             </div>
 
             {modo === "criar" && (
               <>
+                <div>
+                  <Label htmlFor="confirmar" className="text-base">
+                    Confirmar senha
+                  </Label>
+                  <Input
+                    id="confirmar"
+                    type={mostrarSenha ? "text" : "password"}
+                    value={form.confirmar}
+                    onChange={(e) => set("confirmar", e.target.value)}
+                    placeholder="Digite a senha novamente"
+                    className={inputCls("confirmar")}
+                  />
+                  {erroTexto("confirmar")}
+                </div>
+
                 <div>
                   <Label htmlFor="telefone" className="text-base">
                     Telefone / WhatsApp
@@ -286,25 +377,35 @@ function LoginPage() {
 
             <Button
               type="submit"
-              disabled={carregando}
-              className="h-12 w-full bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90"
+              disabled={carregando || botaoBloqueado}
+              className={`h-12 w-full text-base font-bold ${
+                botaoBloqueado
+                  ? "bg-muted text-muted-foreground"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+              }`}
             >
               {carregando && <Loader2 className="size-5 animate-spin" aria-hidden />}
               {carregando
                 ? modo === "entrar"
                   ? "Entrando..."
-                  : "Criando conta..."
+                  : "Cadastrando..."
                 : modo === "entrar"
-                  ? "Entrar"
-                  : "Criar conta"}
+                  ? "ENTRAR"
+                  : "CADASTRAR"}
             </Button>
+
+            {botaoBloqueado && (
+              <p className="text-center text-sm text-muted-foreground">
+                Digite seu e-mail e a senha cadastrada para liberar o botão.
+              </p>
+            )}
           </form>
 
           <div className="mt-5 flex flex-col items-center gap-2 text-sm">
             <button
               type="button"
               onClick={() =>
-                setErroGeral(
+                setSucessoGeral(
                   "Enviamos as instruções de recuperação para o seu e-mail (simulação).",
                 )
               }
@@ -314,12 +415,17 @@ function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => setModo(modo === "entrar" ? "criar" : "entrar")}
+              onClick={() => {
+                setModo(modo === "entrar" ? "criar" : "entrar");
+                setErros({});
+                setErroGeral("");
+                setSucessoGeral("");
+              }}
               className="font-medium text-navy underline underline-offset-4 hover:text-primary"
             >
               {modo === "entrar"
-                ? "Ainda não tem conta? Criar conta"
-                : "Já tenho conta. Entrar"}
+                ? "Ainda não tem conta? CADASTRO"
+                : "Já tenho conta. ENTRAR"}
             </button>
           </div>
         </div>
