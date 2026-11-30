@@ -16,3 +16,8 @@ export function validadeCartaoFutura(valor: string, agora = new Date()) {
 export function mediaNotas(notas: number[], fallback: number) {
   return notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : fallback;
 }
+export function validarAvaliacao(status: Agendamento["status"], nota: number) {
+  if (status !== "concluido") throw new Error("Só é possível avaliar treinamentos concluídos.");
+  if (!Number.isInteger(nota) || nota < 1 || nota > 5)
+    throw new Error("Escolha de 1 a 5 estrelas.");
+}

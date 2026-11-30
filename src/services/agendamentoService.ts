@@ -1,5 +1,5 @@
 import { ENDERECOS, horarioDisponivel, toISO, type Nivel } from "@/lib/fk-data";
-import { mediaNotas, podeAlterar } from "./agendamentoRules";
+import { mediaNotas, podeAlterar, validarAvaliacao } from "./agendamentoRules";
 export type StatusAgendamento = "confirmado" | "pendente" | "concluido" | "cancelado";
 export type Agendamento = {
   id: string;
@@ -111,10 +111,8 @@ export const agendamentoService = {
     await delay();
     const b = ler();
     const a = b.contas[emailKey(email)]?.find((x) => x.id === id);
-    if (!a || a.status !== "concluido")
-      throw new Error("Só é possível avaliar treinamentos concluídos.");
-    if (!Number.isInteger(nota) || nota < 1 || nota > 5)
-      throw new Error("Escolha de 1 a 5 estrelas.");
+    if (!a) throw new Error("Agendamento não encontrado.");
+    validarAvaliacao(a.status, nota);
     a.avaliacao = { nota, comentario: comentario.slice(0, 1000) };
     gravar(b);
   },
@@ -157,7 +155,8 @@ export const agendamentoService = {
     gravar(b);
   },
   disponivel(b: Banco, data: string, horario: string, instrutorId: string, ignorarId?: string) {
-    if (new Date(`${data}T${horario}:00`) <= new Date()) return false;
+    const instante = new Date(`${data}T${horario}:00`).getTime();
+    if (!Number.isFinite(instante) || instante <= Date.now()) return false;
     if (
       Object.values(b.contas)
         .flat()

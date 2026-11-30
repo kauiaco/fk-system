@@ -34,7 +34,7 @@ type Store = {
   bloqueios: Bloqueio[];
   rascunho: Rascunho;
   ultimoId: string;
-  entrar: (u: Usuario) => void;
+  entrar: (u: Usuario) => Promise<void>;
   sair: () => void;
   setRascunho: (r: Rascunho) => void;
   limparRascunho: () => void;
@@ -75,11 +75,17 @@ export function FkProvider({ children }: { children: ReactNode }) {
             localStorage.getItem("fk-system-state-v1") ??
             "{}",
         ) as { usuario?: Usuario };
-        const u = sessao.usuario;
+        const u = sessao.usuario
+          ? { ...sessao.usuario, email: sessao.usuario.email.trim().toLowerCase() }
+          : undefined;
         if (u) {
           await agendamentoService.inicializar(u.email, u.nome, u.condominio);
+          const dados = await agendamentoService.consolidar();
           if (!ativa) return;
           contaAtual.current = u.email;
+          setAgenda(dados.agendamentos);
+          setBloqueios(dados.bloqueios);
+          setAgendamentos(dados.agendamentos.filter((a) => a.usuarioEmail === u.email));
           setUsuario(u);
           const draft = JSON.parse(localStorage.getItem(`fk-rascunho-${u.email}`) ?? "{}") as {
             rascunho?: Rascunho;
@@ -116,20 +122,25 @@ export function FkProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", refresh);
     };
   }, [usuario, atualizar]);
-  const entrar = useCallback(
-    (u: Usuario) => {
-      contaAtual.current = u.email;
-      setAgendamentos([]);
-      setUsuario(u);
-      setRascunhoState({});
-      setUltimoId("");
-      void agendamentoService
-        .inicializar(u.email, u.nome, u.condominio)
-        .then(atualizar)
-        .catch(() => {});
-    },
-    [atualizar],
-  );
+  const entrar = useCallback(async (entrada: Usuario) => {
+    const u = { ...entrada, email: entrada.email.trim().toLowerCase() };
+    contaAtual.current = u.email;
+    await agendamentoService.inicializar(u.email, u.nome, u.condominio);
+    const dados = await agendamentoService.consolidar();
+    if (contaAtual.current !== u.email) return;
+    setAgenda(dados.agendamentos);
+    setBloqueios(dados.bloqueios);
+    setAgendamentos(dados.agendamentos.filter((a) => a.usuarioEmail === u.email));
+    setUsuario(u);
+    let draft: { rascunho?: Rascunho; ultimoId?: string } = {};
+    try {
+      draft = JSON.parse(localStorage.getItem(`fk-rascunho-${u.email}`) ?? "{}") as typeof draft;
+    } catch {
+      /* Ignore a damaged draft without losing account data. */
+    }
+    setRascunhoState(draft.rascunho ?? {});
+    setUltimoId(draft.ultimoId ?? "");
+  }, []);
   const sair = useCallback(() => {
     contaAtual.current = "";
     setUsuario(null);

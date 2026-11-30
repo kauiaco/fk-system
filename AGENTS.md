@@ -15,3 +15,5 @@
 - Enforce scheduling, rating and card-expiry rules in pure service helpers as well as UI; presentation alone cannot prevent invalid mutations.
 - Treat `/admin` as an openly labeled local simulator available to signed-in demo users, never as an admin authorization boundary; real administration requires server-validated roles.
 - Generate receipt QR/PDF on demand in browser event/effect boundaries; these contain booking identification rather than authenticated check-in or proof of payment.
+- Hydrate account bookings and draft before exposing a restored session, and await account initialization on login; guarded receipt routes must not redirect while account data is still loading.
+- Run browser-independent service tests with the standalone Vitest config; this keeps rule tests independent of the application server bootstrap.

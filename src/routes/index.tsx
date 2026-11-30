@@ -148,7 +148,7 @@ function LoginPage() {
       setErroGeral("Senha incorreta. Tente novamente.");
       return;
     }
-    entrar({
+    await entrar({
       nome: cred.nome,
       email: cred.email,
       telefone: cred.telefone || "(11) 90000-0000",
