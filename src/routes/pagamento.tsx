@@ -7,17 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Guard } from "@/components/fk/Guard";
 import { TopBar } from "@/components/fk/TopBar";
-import {
-  ENDERECOS,
-  INSTRUTORES,
-  NIVEIS,
-  brl,
-} from "@/lib/fk-data";
+import { ENDERECOS, INSTRUTORES, NIVEIS, brl } from "@/lib/fk-data";
+import { validadeCartaoFutura } from "@/services/agendamentoRules";
 import { useFk, type Agendamento } from "@/lib/fk-store";
 
 export const Route = createFileRoute("/pagamento")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Pagamento — FK SYSTEM" },
       {
         name: "description",
@@ -48,7 +46,7 @@ const CODIGO_PIX =
   "00020126580014BR.GOV.BCB.PIX0136fk-system-treinamentos-condominio5204000053039865802BR";
 
 function Pagamento() {
-  const { rascunho, usuario, salvarAgendamento } = useFk();
+  const { rascunho, usuario, salvarAgendamento, disponivel } = useFk();
   const navigate = useNavigate();
   const [aba, setAba] = useState<(typeof ABAS)[number]["id"]>("pix");
   const [carregando, setCarregando] = useState(false);
@@ -72,8 +70,9 @@ function Pagamento() {
 
   if (!completo && !finalizado) return null;
 
-  const nivel = NIVEIS.find((n) => n.id === rascunho.nivel)!;
-  const instrutor = INSTRUTORES.find((i) => i.id === rascunho.instrutorId)!;
+  const nivel = NIVEIS.find((n) => n.id === rascunho.nivel);
+  const instrutor = INSTRUTORES.find((i) => i.id === rascunho.instrutorId);
+  if (!nivel || !instrutor) return null;
   const condominio = usuario?.condominio ?? "";
 
   function validarCartao() {
@@ -81,27 +80,32 @@ function Pagamento() {
     if (cartao.numero.replace(/\D/g, "").length !== 16)
       e["numero"] = "Digite os 16 números do cartão";
     if (cartao.nome.trim().length < 3) e["nome"] = "Digite o nome impresso no cartão";
-    if (!/^\d{2}\/\d{2}$/.test(cartao.validade))
-      e["validade"] = "Use o formato MM/AA";
+    if (!validadeCartaoFutura(cartao.validade))
+      e["validade"] = "Digite uma validade futura no formato MM/AA";
     if (cartao.cvv.length < 3) e["cvv"] = "O código de segurança tem 3 números";
     setErros(e);
     return Object.keys(e).length === 0;
   }
 
-  function concluir() {
+  async function concluir() {
+    if (!nivel || !instrutor || !rascunho.nivel || !rascunho.data || !rascunho.horario) return;
+    if (!disponivel(rascunho.data, rascunho.horario, instrutor.id)) {
+      toast.error("Horário indisponível. Escolha outro.");
+      return;
+    }
     if (aba === "cartao" && !validarCartao()) return;
     if (aba === "boleto" && !boletoGerado) {
       toast.error("Gere o boleto antes de concluir.");
       return;
     }
     setCarregando(true);
-    setTimeout(() => {
+    try {
       const novo: Agendamento = {
-        id: rascunho.editandoId ?? `ag-${Date.now()}`,
-        nivel: rascunho.nivel!,
+        id: rascunho.editandoId ?? crypto.randomUUID(),
+        nivel: rascunho.nivel,
         nivelTitulo: nivel.titulo,
-        data: rascunho.data!,
-        horario: rascunho.horario!,
+        data: rascunho.data,
+        horario: rascunho.horario,
         instrutorId: instrutor.id,
         instrutorNome: instrutor.nome,
         condominio,
@@ -111,20 +115,28 @@ function Pagamento() {
         status: aba === "boleto" ? "pendente" : "confirmado",
         pagamento: ABAS.find((a) => a.id === aba)?.nome,
       };
-      salvarAgendamento(novo);
+      await salvarAgendamento(novo);
       setFinalizado(true);
+      toast.success(
+        rascunho.editandoId
+          ? "Treinamento reagendado."
+          : aba === "boleto"
+            ? "Agendamento salvo. Aguardando confirmação do boleto."
+            : "Pagamento simulado concluído e agendamento confirmado.",
+      );
+      await navigate({ to: "/sucesso" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível concluir.");
+    } finally {
       setCarregando(false);
-      navigate({ to: "/sucesso" });
-    }, 1400);
+    }
   }
 
   const mm = String(Math.floor(segundos / 60)).padStart(2, "0");
   const ss = String(segundos % 60).padStart(2, "0");
 
   const erroTexto = (c: string) =>
-    erros[c] ? (
-      <p className="mt-1.5 text-sm font-medium text-destructive">{erros[c]}</p>
-    ) : null;
+    erros[c] ? <p className="mt-1.5 text-sm font-medium text-destructive">{erros[c]}</p> : null;
 
   return (
     <div className="min-h-screen bg-background pb-10">
@@ -193,9 +205,7 @@ function Pagamento() {
                   id="numero"
                   inputMode="numeric"
                   value={cartao.numero}
-                  onChange={(e) =>
-                    setCartao({ ...cartao, numero: mascaraCartao(e.target.value) })
-                  }
+                  onChange={(e) => setCartao({ ...cartao, numero: mascaraCartao(e.target.value) })}
                   placeholder="0000 0000 0000 0000"
                   className="h-12 text-base"
                 />
@@ -208,9 +218,7 @@ function Pagamento() {
                 <Input
                   id="nomecartao"
                   value={cartao.nome}
-                  onChange={(e) =>
-                    setCartao({ ...cartao, nome: e.target.value.toUpperCase() })
-                  }
+                  onChange={(e) => setCartao({ ...cartao, nome: e.target.value.toUpperCase() })}
                   placeholder="JOAO DA SILVA"
                   className="h-12 text-base"
                 />
@@ -259,8 +267,8 @@ function Pagamento() {
           {aba === "boleto" && (
             <div>
               <p className="text-base text-muted-foreground">
-                O boleto vence em 3 dias úteis. O agendamento fica como “Pendente” até
-                a confirmação do pagamento.
+                O boleto vence em 3 dias úteis. O agendamento fica como “Pendente” até a confirmação
+                do pagamento.
               </p>
               {!boletoGerado ? (
                 <Button
@@ -302,7 +310,7 @@ function Pagamento() {
         </div>
 
         <Button
-          onClick={concluir}
+          onClick={() => void concluir()}
           disabled={carregando}
           className="mt-6 h-14 w-full bg-primary text-lg font-bold text-primary-foreground hover:bg-primary/90"
         >

@@ -1,13 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { CONDOMINIOS } from "@/lib/fk-data";
 import { useFk } from "@/lib/fk-store";
+import { RecuperarSenha } from "@/components/fk/RecuperarSenha";
+import { toast } from "sonner";
 import { buscarCredencial, salvarCredencial, sha256 } from "@/lib/fk-auth";
 
 export const Route = createFileRoute("/")({
@@ -101,15 +96,12 @@ function LoginPage() {
     const e: Erros = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
       e["email"] = "Digite um e-mail válido, como nome@email.com";
-    if (form.senha.length < 6)
-      e["senha"] = "A senha precisa ter ao menos 6 letras ou números";
+    if (form.senha.length < 8) e["senha"] = "A senha precisa ter ao menos 8 letras ou números";
     if (modo === "criar") {
       if (form.confirmar !== form.senha)
         e["confirmar"] = "As senhas não conferem. Digite a mesma senha nos dois campos.";
-      if (form.nome.trim().split(" ").length < 2)
-        e["nome"] = "Escreva seu nome e sobrenome";
-      if (form.telefone.replace(/\D/g, "").length < 10)
-        e["telefone"] = "Digite o telefone com DDD";
+      if (form.nome.trim().split(" ").length < 2) e["nome"] = "Escreva seu nome e sobrenome";
+      if (form.telefone.replace(/\D/g, "").length < 10) e["telefone"] = "Digite o telefone com DDD";
       if (!form.condominio) e["condominio"] = "Escolha onde você trabalha";
     }
     setErros(e);
@@ -125,6 +117,11 @@ function LoginPage() {
     const hash = await sha256(form.senha);
 
     if (modo === "criar") {
+      if (buscarCredencial(form.email)) {
+        setErroGeral("Este e-mail já está cadastrado.");
+        setCarregando(false);
+        return;
+      }
       salvarCredencial({
         email: form.email,
         hash,
@@ -137,6 +134,7 @@ function LoginPage() {
       setModo("entrar");
       setForm((f) => ({ ...f, senha: "", confirmar: "" }));
       setSucessoGeral("Cadastro realizado com sucesso! Agora entre com sua senha.");
+      toast.success("Cadastro realizado com sucesso!");
       return;
     }
 
@@ -154,9 +152,10 @@ function LoginPage() {
       nome: cred.nome,
       email: cred.email,
       telefone: cred.telefone || "(11) 90000-0000",
-      condominio: cred.condominio || CONDOMINIOS[0]!,
+      condominio: (cred.condominio || CONDOMINIOS[0]) ?? "",
       funcao: cred.funcao,
     });
+    toast.success("Login realizado com sucesso!");
     navigate({ to: "/painel" });
   }
 
@@ -165,8 +164,7 @@ function LoginPage() {
       <p className="mt-1.5 text-sm font-medium text-destructive">{erros[campo]}</p>
     ) : null;
 
-  const inputCls = (campo: string) =>
-    `h-12 text-base ${erros[campo] ? "border-destructive" : ""}`;
+  const inputCls = (campo: string) => `h-12 text-base ${erros[campo] ? "border-destructive" : ""}`;
 
   const botaoBloqueado = modo === "entrar" && !senhaConfere;
 
@@ -176,9 +174,7 @@ function LoginPage() {
         <h1 className="flex items-center justify-center gap-2 text-2xl font-bold tracking-wide">
           <ShieldCheck className="size-7" aria-hidden /> FK SYSTEM
         </h1>
-        <p className="mt-1 text-sm opacity-90">
-          Treinamentos para porteiros e síndicos
-        </p>
+        <p className="mt-1 text-sm opacity-90">Treinamentos para porteiros e síndicos</p>
       </div>
 
       <main className="flex items-start justify-center px-4 py-8 sm:items-center sm:py-16">
@@ -208,9 +204,7 @@ function LoginPage() {
                   setSucessoGeral("");
                 }}
                 className={`rounded-md py-2.5 text-base font-semibold transition-colors ${
-                  modo === m
-                    ? "bg-primary text-primary-foreground"
-                    : "text-navy hover:bg-accent"
+                  modo === m ? "bg-primary text-primary-foreground" : "text-navy hover:bg-accent"
                 }`}
               >
                 {m === "entrar" ? "ENTRAR" : "CADASTRO"}
@@ -260,11 +254,9 @@ function LoginPage() {
                   type={mostrarSenha ? "text" : "password"}
                   value={form.senha}
                   onChange={(e) => set("senha", e.target.value)}
-                  placeholder="Mínimo de 6 caracteres"
+                  placeholder="Mínimo de 8 caracteres"
                   className={`${inputCls("senha")} pr-12 ${
-                    modo === "entrar" && form.senha && senhaConfere
-                      ? "border-success"
-                      : ""
+                    modo === "entrar" && form.senha && senhaConfere ? "border-success" : ""
                   }`}
                 />
                 <button
@@ -324,10 +316,7 @@ function LoginPage() {
                   <Label htmlFor="condominio" className="text-base">
                     Condomínio / Local de trabalho
                   </Label>
-                  <Select
-                    value={form.condominio}
-                    onValueChange={(v) => set("condominio", v)}
-                  >
+                  <Select value={form.condominio} onValueChange={(v) => set("condominio", v)}>
                     <SelectTrigger
                       id="condominio"
                       className={`!h-12 w-full text-base ${erros["condominio"] ? "border-destructive" : ""}`}
@@ -402,17 +391,12 @@ function LoginPage() {
           </form>
 
           <div className="mt-5 flex flex-col items-center gap-2 text-sm">
-            <button
-              type="button"
-              onClick={() =>
-                setSucessoGeral(
-                  "Enviamos as instruções de recuperação para o seu e-mail (simulação).",
-                )
-              }
-              className="font-medium text-navy underline underline-offset-4 hover:text-primary"
-            >
-              Esqueci a senha
-            </button>
+            <RecuperarSenha
+              onReset={() => {
+                setForm((f) => ({ ...f, senha: "", confirmar: "" }));
+                setSenhaConfere(false);
+              }}
+            />
             <button
               type="button"
               onClick={() => {
@@ -423,9 +407,7 @@ function LoginPage() {
               }}
               className="font-medium text-navy underline underline-offset-4 hover:text-primary"
             >
-              {modo === "entrar"
-                ? "Ainda não tem conta? CADASTRO"
-                : "Já tenho conta. ENTRAR"}
+              {modo === "entrar" ? "Ainda não tem conta? CADASTRO" : "Já tenho conta. ENTRAR"}
             </button>
           </div>
         </div>

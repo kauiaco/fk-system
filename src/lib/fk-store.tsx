@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { CONDOMINIOS, ENDERECOS, type Nivel } from "./fk-data";
-
+import { agendamentoService, type Agendamento, type Bloqueio } from "@/services/agendamentoService";
+import type { Nivel } from "./fk-data";
+export type { Agendamento, StatusAgendamento } from "@/services/agendamentoService";
 export type Usuario = {
   nome: string;
   email: string;
@@ -16,29 +18,6 @@ export type Usuario = {
   condominio: string;
   funcao: "porteiro" | "sindico";
 };
-
-export type StatusAgendamento =
-  | "confirmado"
-  | "pendente"
-  | "concluido"
-  | "cancelado";
-
-export type Agendamento = {
-  id: string;
-  nivel: Nivel;
-  nivelTitulo: string;
-  data: string;
-  horario: string;
-  instrutorId: string;
-  instrutorNome: string;
-  condominio: string;
-  endereco: string;
-  observacoes: string;
-  preco: number;
-  status: StatusAgendamento;
-  pagamento?: string | undefined;
-};
-
 export type Rascunho = {
   nivel?: Nivel | undefined;
   data?: string | undefined;
@@ -47,155 +26,190 @@ export type Rascunho = {
   observacoes?: string | undefined;
   editandoId?: string | undefined;
 };
-
 type Store = {
   hidratado: boolean;
   usuario: Usuario | null;
   agendamentos: Agendamento[];
+  agenda: Agendamento[];
+  bloqueios: Bloqueio[];
   rascunho: Rascunho;
+  ultimoId: string;
   entrar: (u: Usuario) => void;
   sair: () => void;
   setRascunho: (r: Rascunho) => void;
   limparRascunho: () => void;
-  salvarAgendamento: (a: Agendamento) => void;
-  cancelarAgendamento: (id: string) => void;
+  salvarAgendamento: (a: Agendamento) => Promise<void>;
+  cancelarAgendamento: (id: string) => Promise<void>;
+  avaliar: (id: string, nota: number, comentario: string) => Promise<void>;
+  resetar: () => Promise<void>;
+  atualizar: () => Promise<void>;
+  disponivel: (data: string, hora: string, instrutor: string) => boolean;
+  mediaInstrutor: (id: string, fallback: number) => number;
 };
-
 const Ctx = createContext<Store | null>(null);
-
-const KEY = "fk-system-state-v1";
-
-const AGENDAMENTOS_DEMO = (condominio: string): Agendamento[] => {
-  const hoje = new Date();
-  const d = (delta: number) => {
-    const x = new Date(hoje);
-    x.setDate(x.getDate() + delta);
-    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-  };
-  const endereco = ENDERECOS[condominio] ?? "Endereço do condomínio";
-  return [
-    {
-      id: "demo-1",
-      nivel: "basico",
-      nivelTitulo: "Básico",
-      data: d(5),
-      horario: "09:00",
-      instrutorId: "ana",
-      instrutorNome: "Ana Beatriz Moraes",
-      condominio,
-      endereco,
-      observacoes: "",
-      preco: 120,
-      status: "confirmado",
-    },
-    {
-      id: "demo-2",
-      nivel: "intermediario",
-      nivelTitulo: "Intermediário",
-      data: d(-12),
-      horario: "14:00",
-      instrutorId: "carlos",
-      instrutorNome: "Carlos Henrique Dias",
-      condominio,
-      endereco,
-      observacoes: "Entrada pelo portão de serviço.",
-      preco: 180,
-      status: "concluido",
-    },
-  ];
-};
-
 export function FkProvider({ children }: { children: ReactNode }) {
   const [hidratado, setHidratado] = useState(false);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([]);
+  const [agenda, setAgenda] = useState<Agendamento[]>([]);
+  const [bloqueios, setBloqueios] = useState<Bloqueio[]>([]);
   const [rascunho, setRascunhoState] = useState<Rascunho>({});
-
+  const [ultimoId, setUltimoId] = useState("");
+  const contaAtual = useRef("");
+  const atualizar = useCallback(async () => {
+    const email = usuario?.email ?? "";
+    const dados = await agendamentoService.consolidar();
+    if (contaAtual.current !== email) return;
+    setAgenda(dados.agendamentos);
+    setBloqueios(dados.bloqueios);
+    setAgendamentos(
+      dados.agendamentos.filter((a) => a.usuarioEmail === email.trim().toLowerCase()),
+    );
+  }, [usuario]);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        setUsuario(p.usuario ?? null);
-        setAgendamentos(p.agendamentos ?? []);
-        setRascunhoState(p.rascunho ?? {});
+    let ativa = true;
+    void (async () => {
+      try {
+        const sessao = JSON.parse(
+          localStorage.getItem("fk-sessao-v2") ??
+            localStorage.getItem("fk-system-state-v1") ??
+            "{}",
+        ) as { usuario?: Usuario };
+        const u = sessao.usuario;
+        if (u) {
+          await agendamentoService.inicializar(u.email, u.nome, u.condominio);
+          if (!ativa) return;
+          contaAtual.current = u.email;
+          setUsuario(u);
+          const draft = JSON.parse(localStorage.getItem(`fk-rascunho-${u.email}`) ?? "{}") as {
+            rascunho?: Rascunho;
+            ultimoId?: string;
+          };
+          setRascunhoState(draft.rascunho ?? {});
+          setUltimoId(draft.ultimoId ?? "");
+        }
+      } catch {
+        /* A damaged session is safely ignored. */
       }
-    } catch {
-      /* ignora */
-    }
-    setHidratado(true);
+      if (ativa) setHidratado(true);
+    })();
+    return () => {
+      ativa = false;
+    };
   }, []);
-
   useEffect(() => {
     if (!hidratado) return;
-    localStorage.setItem(
-      KEY,
-      JSON.stringify({ usuario, agendamentos, rascunho }),
-    );
-  }, [hidratado, usuario, agendamentos, rascunho]);
-
-  const entrar = useCallback((u: Usuario) => {
-    setUsuario(u);
-    setAgendamentos((prev) =>
-      prev.length ? prev : AGENDAMENTOS_DEMO(u.condominio || CONDOMINIOS[0]!),
-    );
-  }, []);
-
-  const sair = useCallback(() => {
-    setUsuario(null);
-    setRascunhoState({});
-  }, []);
-
-  const setRascunho = useCallback(
-    (r: Rascunho) => setRascunhoState((prev) => ({ ...prev, ...r })),
-    [],
+    localStorage.setItem("fk-sessao-v2", JSON.stringify({ usuario }));
+    if (usuario)
+      localStorage.setItem(`fk-rascunho-${usuario.email}`, JSON.stringify({ rascunho, ultimoId }));
+  }, [hidratado, usuario, rascunho, ultimoId]);
+  useEffect(() => {
+    if (!usuario) return;
+    const refresh = () => {
+      void atualizar().catch(() => {});
+    };
+    refresh();
+    window.addEventListener("fk-agendamentos", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("fk-agendamentos", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [usuario, atualizar]);
+  const entrar = useCallback(
+    (u: Usuario) => {
+      contaAtual.current = u.email;
+      setAgendamentos([]);
+      setUsuario(u);
+      setRascunhoState({});
+      setUltimoId("");
+      void agendamentoService
+        .inicializar(u.email, u.nome, u.condominio)
+        .then(atualizar)
+        .catch(() => {});
+    },
+    [atualizar],
   );
-
+  const sair = useCallback(() => {
+    contaAtual.current = "";
+    setUsuario(null);
+    setAgendamentos([]);
+    setAgenda([]);
+    setBloqueios([]);
+    setRascunhoState({});
+    setUltimoId("");
+  }, []);
+  const setRascunho = useCallback((r: Rascunho) => setRascunhoState((p) => ({ ...p, ...r })), []);
   const limparRascunho = useCallback(() => setRascunhoState({}), []);
-
-  const salvarAgendamento = useCallback((a: Agendamento) => {
-    setAgendamentos((prev) => {
-      const existe = prev.some((x) => x.id === a.id);
-      return existe ? prev.map((x) => (x.id === a.id ? a : x)) : [a, ...prev];
-    });
-  }, []);
-
-  const cancelarAgendamento = useCallback((id: string) => {
-    setAgendamentos((prev) =>
-      prev.map((x) => (x.id === id ? { ...x, status: "cancelado" } : x)),
-    );
-  }, []);
-
+  const salvarAgendamento = async (a: Agendamento) => {
+    if (!usuario) throw new Error("Entre novamente.");
+    await agendamentoService.salvar(usuario.email, usuario.nome, a);
+    await atualizar();
+    setUltimoId(a.id);
+  };
+  const cancelarAgendamento = async (id: string) => {
+    if (!usuario) return;
+    await agendamentoService.cancelar(usuario.email, id);
+    await atualizar();
+  };
+  const avaliar = async (id: string, nota: number, comentario: string) => {
+    if (!usuario) return;
+    await agendamentoService.avaliar(usuario.email, id, nota, comentario);
+    await atualizar();
+  };
+  const resetar = async () => {
+    if (!usuario) return;
+    await agendamentoService.resetar(usuario.email, usuario.nome, usuario.condominio);
+    limparRascunho();
+    setUltimoId("");
+    await atualizar();
+  };
   const value = useMemo(
     () => ({
       hidratado,
       usuario,
       agendamentos,
+      agenda,
+      bloqueios,
       rascunho,
+      ultimoId,
       entrar,
       sair,
       setRascunho,
       limparRascunho,
       salvarAgendamento,
       cancelarAgendamento,
+      avaliar,
+      resetar,
+      atualizar,
+      disponivel: (data: string, hora: string, instrutor: string) =>
+        agendamentoService.disponivel(
+          { contas: { todos: agenda }, bloqueios },
+          data,
+          hora,
+          instrutor,
+          rascunho.editandoId,
+        ),
+      mediaInstrutor: (id: string, fallback: number) =>
+        agendamentoService.media(agenda, id, fallback),
     }),
     [
       hidratado,
       usuario,
       agendamentos,
+      agenda,
+      bloqueios,
       rascunho,
+      ultimoId,
       entrar,
       sair,
       setRascunho,
       limparRascunho,
-      salvarAgendamento,
-      cancelarAgendamento,
+      atualizar,
     ],
   );
-
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
-
 export function useFk() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useFk precisa estar dentro de FkProvider");

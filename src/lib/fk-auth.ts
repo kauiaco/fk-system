@@ -40,3 +40,11 @@ export function salvarCredencial(c: Credencial) {
   lista.push({ ...c, email: alvo });
   localStorage.setItem(KEY, JSON.stringify(lista));
 }
+
+/** Recuperação exclusivamente demonstrativa: não verifica identidade. */
+export async function redefinirSenha(email: string, senha: string) {
+  const cred = buscarCredencial(email);
+  if (!cred) throw new Error("E-mail não cadastrado neste navegador.");
+  if (senha.length < 8) throw new Error("A senha deve ter pelo menos 8 caracteres.");
+  salvarCredencial({ ...cred, hash: await sha256(senha) });
+}

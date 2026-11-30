@@ -5,18 +5,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Guard } from "@/components/fk/Guard";
 import { TopBar } from "@/components/fk/TopBar";
-import {
-  ENDERECOS,
-  INSTRUTORES,
-  NIVEIS,
-  brl,
-  dataPorExtenso,
-} from "@/lib/fk-data";
+import { ENDERECOS, INSTRUTORES, NIVEIS, brl, dataPorExtenso } from "@/lib/fk-data";
 import { useFk } from "@/lib/fk-store";
 
 export const Route = createFileRoute("/revisao")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Revisar agendamento — FK SYSTEM" },
       {
         name: "description",
@@ -48,16 +44,17 @@ function Revisao() {
     if (!completo) navigate({ to: "/agendar" });
   }, [completo, navigate]);
 
-  if (!completo) return null;
+  if (!completo || !rascunho.data) return null;
 
-  const nivel = NIVEIS.find((n) => n.id === rascunho.nivel)!;
-  const instrutor = INSTRUTORES.find((i) => i.id === rascunho.instrutorId)!;
+  const nivel = NIVEIS.find((n) => n.id === rascunho.nivel);
+  const instrutor = INSTRUTORES.find((i) => i.id === rascunho.instrutorId);
+  if (!nivel || !instrutor) return null;
   const condominio = usuario?.condominio ?? "";
 
   const linhas: [string, string][] = [
     ["Treinamento selecionado", "Treinamento presencial de portaria"],
     ["Nível", `${nivel.titulo} — ${brl(nivel.preco)}`],
-    ["Data e horário", `${dataPorExtenso(rascunho.data!)}, às ${rascunho.horario}`],
+    ["Data e horário", `${dataPorExtenso(rascunho.data)}, às ${rascunho.horario}`],
     ["Instrutor responsável", instrutor.nome],
     ["Local do condomínio", `${condominio} — ${ENDERECOS[condominio] ?? ""}`],
   ];
@@ -80,9 +77,7 @@ function Revisao() {
                 className="flex flex-col gap-1 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
                 <dt className="text-sm text-muted-foreground">{rotulo}</dt>
-                <dd className="text-base font-bold text-primary sm:text-right">
-                  {valor}
-                </dd>
+                <dd className="text-base font-bold text-primary sm:text-right">{valor}</dd>
               </div>
             ))}
           </dl>

@@ -1,15 +1,17 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { CheckCircle2, Download } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Guard } from "@/components/fk/Guard";
 import { dataPorExtenso } from "@/lib/fk-data";
 import { useFk } from "@/lib/fk-store";
-import { toast } from "sonner";
+import { Comprovante } from "@/components/fk/Comprovante";
 
 export const Route = createFileRoute("/sucesso")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Agendamento realizado — FK SYSTEM" },
       {
         name: "description",
@@ -30,9 +32,9 @@ export const Route = createFileRoute("/sucesso")({
 });
 
 function Sucesso() {
-  const { agendamentos } = useFk();
+  const { agendamentos, ultimoId } = useFk();
   const navigate = useNavigate();
-  const ultimo = agendamentos[0];
+  const ultimo = agendamentos.find((a) => a.id === ultimoId);
 
   useEffect(() => {
     if (!ultimo) navigate({ to: "/painel" });
@@ -44,11 +46,11 @@ function Sucesso() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md rounded-xl bg-card p-8 text-center shadow-card">
         <CheckCircle2 className="mx-auto size-20 text-success" aria-hidden />
-        <h1 className="mt-4 text-2xl font-bold text-navy sm:text-[28px]">
-          Agendamento Realizado!
-        </h1>
+        <h1 className="mt-4 text-2xl font-bold text-navy sm:text-[28px]">Agendamento Realizado!</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Enviamos a confirmação para o seu e-mail e WhatsApp.
+          {ultimo.status === "pendente"
+            ? "Aguardando confirmação do boleto."
+            : "Seu treinamento está confirmado."}
         </p>
 
         <div className="mt-6 space-y-2 rounded-lg bg-background p-4 text-left">
@@ -69,13 +71,7 @@ function Sucesso() {
         </div>
 
         <div className="mt-6 flex flex-col gap-3">
-          <Button
-            variant="outline"
-            onClick={() => toast.success("Comprovante baixado (simulação).")}
-            className="h-12 border-navy text-base font-semibold text-navy"
-          >
-            <Download className="size-5" aria-hidden /> Baixar Comprovante
-          </Button>
+          <Comprovante agendamento={ultimo} />
           <Button
             onClick={() => navigate({ to: "/painel" })}
             className="h-12 bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90"

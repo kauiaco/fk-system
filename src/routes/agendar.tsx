@@ -20,7 +20,6 @@ import {
   diaAbreviado,
   diaDisponivel,
   dataPorExtenso,
-  horarioDisponivel,
   toISO,
   type Nivel,
 } from "@/lib/fk-data";
@@ -29,6 +28,8 @@ import { useFk } from "@/lib/fk-store";
 export const Route = createFileRoute("/agendar")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Agendar treinamento — FK SYSTEM" },
       {
         name: "description",
@@ -58,7 +59,7 @@ const ICONES = {
 const PASSOS = ["Nível", "Dia", "Profissional", "Horário"];
 
 function Agendar() {
-  const { rascunho, setRascunho } = useFk();
+  const { rascunho, setRascunho, disponivel, mediaInstrutor } = useFk();
   const navigate = useNavigate();
   const [passo, setPasso] = useState(0);
   const [semana, setSemana] = useState(0);
@@ -79,7 +80,12 @@ function Agendar() {
     });
   }, [semana]);
 
-  const podeAvancar = [!!nivel, !!data, !!instrutorId, !!horario][passo];
+  const podeAvancar = [
+    !!nivel,
+    !!data,
+    !!instrutorId,
+    !!(horario && data && instrutorId && disponivel(data, horario, instrutorId)),
+  ][passo];
 
   function avancar() {
     if (passo < 3) setPasso(passo + 1);
@@ -138,9 +144,7 @@ function Agendar() {
         <div key={passo} className="fk-step-in">
           {passo === 0 && (
             <section>
-              <h1 className="text-2xl font-bold text-navy">
-                Qual nível de treinamento você quer?
-              </h1>
+              <h1 className="text-2xl font-bold text-navy">Qual nível de treinamento você quer?</h1>
               <div className="mt-4 grid gap-4 md:grid-cols-3">
                 {NIVEIS.map((n) => {
                   const Icone = ICONES[n.id as Nivel];
@@ -160,9 +164,7 @@ function Agendar() {
                         <Icone className="size-7" aria-hidden />
                         {ativo && <Check className="size-6" aria-hidden />}
                       </div>
-                      <h2
-                        className={`mt-3 text-xl font-bold ${ativo ? "" : "text-primary"}`}
-                      >
+                      <h2 className={`mt-3 text-xl font-bold ${ativo ? "" : "text-primary"}`}>
                         {n.titulo}
                       </h2>
                       <p
@@ -207,7 +209,7 @@ function Agendar() {
                     <button
                       key={iso}
                       disabled={!livre}
-                      onClick={() => setRascunho({ data: iso })}
+                      onClick={() => setRascunho({ data: iso, horario: undefined })}
                       className={`min-w-[84px] shrink-0 rounded-xl border-2 p-3 text-center transition-colors ${
                         ativo
                           ? "border-primary bg-primary text-primary-foreground"
@@ -216,33 +218,23 @@ function Agendar() {
                             : "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60"
                       }`}
                     >
-                      <span className="block text-sm font-medium">
-                        {diaAbreviado(d)}
-                      </span>
-                      <span className="mt-1 block text-2xl font-bold">
-                        {d.getDate()}
-                      </span>
-                      <span className="mt-1 block text-xs">
-                        {livre ? "vagas" : "sem vagas"}
-                      </span>
+                      <span className="block text-sm font-medium">{diaAbreviado(d)}</span>
+                      <span className="mt-1 block text-2xl font-bold">{d.getDate()}</span>
+                      <span className="mt-1 block text-xs">{livre ? "vagas" : "sem vagas"}</span>
                     </button>
                   );
                 })}
               </div>
 
               <p className="mt-4 text-lg font-semibold text-primary">
-                {data
-                  ? dataPorExtenso(data)
-                  : "Toque em um dia disponível para continuar"}
+                {data ? dataPorExtenso(data) : "Toque em um dia disponível para continuar"}
               </p>
             </section>
           )}
 
           {passo === 2 && (
             <section>
-              <h1 className="text-2xl font-bold text-navy">
-                Escolha o profissional
-              </h1>
+              <h1 className="text-2xl font-bold text-navy">Escolha o profissional</h1>
               <div className="mt-4 space-y-4">
                 {INSTRUTORES.map((p) => {
                   const ativo = instrutorId === p.id;
@@ -258,15 +250,10 @@ function Agendar() {
                           {p.iniciais}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-lg font-bold text-primary">
-                            {p.nome}
-                          </p>
+                          <p className="truncate text-lg font-bold text-primary">{p.nome}</p>
                           <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-                            <Star
-                              className="size-4 fill-warning text-warning"
-                              aria-hidden
-                            />
-                            {p.nota.toFixed(1)} de avaliação
+                            <Star className="size-4 fill-warning text-warning" aria-hidden />
+                            {mediaInstrutor(p.id, p.nota).toFixed(1)} de avaliação
                           </p>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {p.especialidades.map((e) => (
@@ -282,11 +269,9 @@ function Agendar() {
                       </div>
                       <Button
                         variant={ativo ? "default" : "outline"}
-                        onClick={() => setRascunho({ instrutorId: p.id })}
+                        onClick={() => setRascunho({ instrutorId: p.id, horario: undefined })}
                         className={`h-11 shrink-0 text-base ${
-                          ativo
-                            ? "bg-primary text-primary-foreground"
-                            : "border-navy text-navy"
+                          ativo ? "bg-primary text-primary-foreground" : "border-navy text-navy"
                         }`}
                       >
                         {ativo ? "Selecionado" : "Selecionar"}
@@ -306,7 +291,7 @@ function Agendar() {
               </p>
               <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
                 {HORARIOS.map((h) => {
-                  const livre = data ? horarioDisponivel(data, h) : false;
+                  const livre = data && instrutorId ? disponivel(data, h, instrutorId) : false;
                   const ativo = horario === h;
                   return (
                     <button

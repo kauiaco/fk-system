@@ -18,16 +18,20 @@ import { TopBar } from "@/components/fk/TopBar";
 import { StatusBadge } from "@/components/fk/StatusBadge";
 import { brl, dataPorExtenso } from "@/lib/fk-data";
 import { useFk } from "@/lib/fk-store";
+import { Comprovante } from "@/components/fk/Comprovante";
+import { Avaliacao } from "@/components/fk/Avaliacao";
+import { podeAlterar } from "@/services/agendamentoRules";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/agendamento/$id")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Detalhes do agendamento — FK SYSTEM" },
       {
         name: "description",
-        content:
-          "Veja os detalhes do treinamento agendado e cancele ou reagende quando precisar.",
+        content: "Veja os detalhes do treinamento agendado e cancele ou reagende quando precisar.",
       },
       { property: "og:title", content: "Detalhes do agendamento — FK SYSTEM" },
       {
@@ -55,9 +59,7 @@ function Detalhes() {
       <div className="min-h-screen bg-background">
         <TopBar />
         <main className="mx-auto max-w-2xl px-4 py-10 text-center">
-          <p className="text-lg font-semibold text-navy">
-            Este agendamento não foi encontrado.
-          </p>
+          <p className="text-lg font-semibold text-navy">Este agendamento não foi encontrado.</p>
           <Button
             onClick={() => navigate({ to: "/painel" })}
             className="mt-4 h-12 bg-primary px-8 text-base font-bold text-primary-foreground"
@@ -79,10 +81,14 @@ function Detalhes() {
     ["Observações", ag.observacoes || "Nenhuma"],
   ];
 
+  const permitido = podeAlterar(ag);
   const ativo = ag.status === "confirmado" || ag.status === "pendente";
 
   function reagendar() {
-    if (!ag) return;
+    if (!ag || !podeAlterar(ag)) {
+      toast.error("Reagendamento exige pelo menos 24 horas de antecedência.");
+      return;
+    }
     setRascunho({
       nivel: ag.nivel,
       data: ag.data,
@@ -120,66 +126,81 @@ function Detalhes() {
                 className="flex flex-col gap-1 border-b border-border py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
                 <dt className="text-sm text-muted-foreground">{rotulo}</dt>
-                <dd className="text-base font-bold text-primary sm:text-right">
-                  {valor}
-                </dd>
+                <dd className="text-base font-bold text-primary sm:text-right">{valor}</dd>
               </div>
             ))}
           </dl>
 
           {ativo && (
-            <div className="flex flex-col gap-3 border-t border-border p-5 sm:flex-row">
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="h-12 border-destructive text-base font-semibold text-destructive hover:bg-destructive/10 sm:flex-1"
-                  >
-                    {cancelando && (
-                      <Loader2 className="size-5 animate-spin" aria-hidden />
-                    )}
-                    Cancelar treinamento
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="text-xl">
-                      Deseja mesmo cancelar?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-base">
-                      O treinamento de {dataPorExtenso(ag.data)} às {ag.horario} será
-                      cancelado. Você poderá agendar outro depois.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="h-12 text-base">
-                      Não, manter
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      className="h-12 bg-destructive text-base text-destructive-foreground hover:bg-destructive/90"
-                      onClick={() => {
-                        setCancelando(true);
-                        setTimeout(() => {
-                          cancelarAgendamento(ag.id);
-                          setCancelando(false);
-                          toast.success("Treinamento cancelado.");
-                        }, 800);
-                      }}
-                    >
-                      Sim, cancelar
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-
-              <Button
-                onClick={reagendar}
-                className="h-12 bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 sm:flex-1"
+            <div className="border-t border-border p-5">
+              <p
+                className={`mb-4 text-sm ${permitido ? "text-muted-foreground" : "text-destructive"}`}
+                role={permitido ? undefined : "alert"}
               >
-                <CalendarClock className="size-5" aria-hidden /> Reagendar
-              </Button>
+                {permitido
+                  ? "Cancelamento e reagendamento exigem pelo menos 24 horas de antecedência."
+                  : "Faltam menos de 24 horas: cancelamento e reagendamento indisponíveis."}
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      disabled={!permitido || cancelando}
+                      className="h-12 border-destructive text-base font-semibold text-destructive hover:bg-destructive/10 sm:flex-1"
+                    >
+                      {cancelando && <Loader2 className="size-5 animate-spin" aria-hidden />}
+                      Cancelar treinamento
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="text-xl">
+                        Deseja mesmo cancelar?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription className="text-base">
+                        O treinamento de {dataPorExtenso(ag.data)} às {ag.horario} será cancelado.
+                        Você poderá agendar outro depois.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="h-12 text-base">Não, manter</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="h-12 bg-destructive text-base text-destructive-foreground hover:bg-destructive/90"
+                        onClick={async () => {
+                          setCancelando(true);
+                          try {
+                            await cancelarAgendamento(ag.id);
+                            toast.success("Treinamento cancelado.");
+                          } catch (e) {
+                            toast.error(
+                              e instanceof Error ? e.message : "Não foi possível cancelar.",
+                            );
+                          } finally {
+                            setCancelando(false);
+                          }
+                        }}
+                      >
+                        Sim, cancelar
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <Button
+                  disabled={!permitido || cancelando}
+                  onClick={reagendar}
+                  className="h-12 bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 sm:flex-1"
+                >
+                  <CalendarClock className="size-5" aria-hidden /> Reagendar
+                </Button>
+              </div>
             </div>
           )}
+          <div className="px-5 pb-5">
+            {ag.status === "concluido" && <Avaliacao agendamento={ag} />}
+            <Comprovante agendamento={ag} />
+          </div>
         </div>
       </main>
     </div>
